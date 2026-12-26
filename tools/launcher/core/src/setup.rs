@@ -507,7 +507,7 @@ fn procmap_query() -> bool {
     q[0] = std::mem::size_of_val(&q) as u64;
     q[2] = procmap_query as fn() -> bool as usize as u64;
     // SAFETY: q is the size the request names, and the kernel writes only within it (no name or build-id buffers)
-    let r = unsafe { libc::ioctl(f.as_raw_fd(), PROCMAP_QUERY, q.as_mut_ptr()) };
+    let r = unsafe { libc::ioctl(f.as_raw_fd(), PROCMAP_QUERY as _, q.as_mut_ptr()) };
     r == 0 || !matches!(std::io::Error::last_os_error().raw_os_error(), Some(libc::ENOTTY | libc::EINVAL))
 }
 
