@@ -3,6 +3,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(arm64jit C CXX ASM)
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # there are none; clang-scan-deps is a package of its own on some systems
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(DYNARMIC_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../external/dynarmic CACHE PATH "dynarmic source")
 set(DYNARMIC_TESTS OFF CACHE BOOL "" FORCE)
