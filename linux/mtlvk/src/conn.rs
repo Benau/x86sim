@@ -3252,7 +3252,7 @@ fn recv_header(fd: RawFd) -> std::io::Result<([u8; 16], Option<RawFd>)> {
         msg.msg_iov = &mut iov;
         msg.msg_iovlen = 1;
         msg.msg_control = cbuf.as_mut_ptr().cast();
-        msg.msg_controllen = std::mem::size_of_val(&cbuf);
+        msg.msg_controllen = std::mem::size_of_val(&cbuf) as _;
         // SAFETY: as above.
         let n = unsafe { libc::recvmsg(fd, &mut msg, libc::MSG_CMSG_CLOEXEC) };
         if n < 0 {

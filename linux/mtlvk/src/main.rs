@@ -175,7 +175,10 @@ fn start_trim(device: Device) {
             if quiet || last_malloc_trim.elapsed().as_secs() >= 60 {
                 last_malloc_trim = std::time::Instant::now();
                 // SAFETY: plain libc call.
+                #[cfg(target_env = "gnu")]
                 let malloc = unsafe { libc::malloc_trim(0) != 0 };
+                #[cfg(not(target_env = "gnu"))] // musl gives free pages back by itself
+                let malloc = false;
                 if log {
                     eprintln!("mtlvk trim: malloc_trim {malloc}");
                 }
@@ -258,6 +261,7 @@ fn start_idle_exit(sock: String) {
 /// little). A fixed threshold (MTLVK_MMAP_THRESHOLD KiB, default 256; 0 = glibc's dynamic one) keeps large blocks
 /// in their own mappings, returned at free; MTLVK_ARENA_MAX (default 4; 0 = glibc's 8 per core) bounds the arenas
 /// the many short-lived threads (one per off-class compile, the pool's) spread over.
+#[cfg(target_env = "gnu")]
 fn tune_malloc() {
     let env = |k: &str, d: i32| std::env::var(k).ok().and_then(|v| v.parse::<i32>().ok()).unwrap_or(d);
     let threshold = env("MTLVK_MMAP_THRESHOLD", 256);
@@ -272,6 +276,9 @@ fn tune_malloc() {
         }
     }
 }
+/// musl's malloc has neither the arenas nor the growing threshold.
+#[cfg(not(target_env = "gnu"))]
+fn tune_malloc() {}
 
 /// Ends the process with CODE without running exit handlers: the Vulkan driver's threads still run, and tearing
 /// down under them crashed (exit 139 after a selftest's PASS)

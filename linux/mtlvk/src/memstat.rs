@@ -64,6 +64,12 @@ pub fn smaps_summary() -> String {
     out
 }
 
+#[cfg(not(target_env = "gnu"))]
+pub fn malloc_summary() -> String {
+    "malloc: no figures from this C library".into()
+}
+
+#[cfg(target_env = "gnu")]
 pub fn malloc_summary() -> String {
     // SAFETY: plain libc query.
     let m = unsafe { libc::mallinfo2() };

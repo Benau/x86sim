@@ -65,7 +65,7 @@ pub fn create(memfd: RawFd, offset: u64, size: u64) -> Result<OwnedFd, String> {
     let dev = device().ok_or("no /dev/udmabuf")?;
     let arg = Create { memfd: memfd as u32, flags: UDMABUF_FLAGS_CLOEXEC, offset, size };
     // SAFETY: the ioctl reads `arg`; it returns a new fd we own.
-    let fd = unsafe { libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE, &arg) };
+    let fd = unsafe { libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE as _, &arg) };
     if fd < 0 {
         let e = std::io::Error::last_os_error();
         let mut why = format!("UDMABUF_CREATE {size} bytes at {offset}: {e}");

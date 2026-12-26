@@ -1,12 +1,19 @@
 //! x86Sim RAM 2: the idle cost of a metal2vulkan device on this host: PSS by mapping kind and malloc's figures
 //! before and after the runtime's `Device::new`, and after a raw Vulkan instance + device without the runtime.
 //! Usage: devprobe [raw|runtime]
+/// Bytes malloc handed out; 0 with a C library that doesn't tell (musl)
+fn malloc_in_use() -> usize {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: plain libc query.
+    return unsafe { libc::mallinfo2() }.uordblks;
+    #[cfg(not(target_env = "gnu"))]
+    0
+}
+
 fn pss() -> String {
     let s = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap_or_default();
     let get = |k: &str| s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) >> 10;
-    // SAFETY: plain libc query.
-    let m = unsafe { libc::mallinfo2() };
-    format!("pss {} MB (anon {} file {} shmem {}) malloc in use {} MB", get("Pss:"), get("Pss_Anon:"), get("Pss_File:"), get("Pss_Shmem:"), m.uordblks >> 20)
+    format!("pss {} MB (anon {} file {} shmem {}) malloc in use {} MB", get("Pss:"), get("Pss_Anon:"), get("Pss_File:"), get("Pss_Shmem:"), malloc_in_use() >> 20)
 }
 
 fn main() {
@@ -184,11 +191,13 @@ fn cbmalloc() {
             dev.free_command_buffers(*p, cbs);
             dev.trim_command_pool(*p, vk::CommandPoolTrimFlags::empty());
         }
+        #[cfg(target_env = "gnu")]
         libc::malloc_trim(0);
         println!("free cbs + trim: {} nvctl {}", pss(), nvctl());
         for (p, _) in &pools {
             dev.destroy_command_pool(*p, None);
         }
+        #[cfg(target_env = "gnu")]
         libc::malloc_trim(0);
         println!("destroy pools: {} nvctl {}", pss(), nvctl());
     }
