@@ -67,10 +67,13 @@ pub fn device_dir(key: &str) -> Option<PathBuf> {
     crate::instance::pick(key).map(|i| realpath(&i.dir))
 }
 
-/// `du -sm --apparent-size` in MB
+/// `du -sm --apparent-size` in MB; busybox's du has no --apparent-size: the blocks on disk then
 pub fn size_mb(path: &Path) -> Option<i64> {
-    let o = devlife::output_within(Command::new("du").args(["-sm", "--apparent-size"]).arg(path), Duration::from_secs(120))?;
-    String::from_utf8_lossy(&o.stdout).split_whitespace().next()?.parse().ok()
+    let du = |args: &[&str]| {
+        let o = devlife::output_within(Command::new("du").args(args).arg(path), Duration::from_secs(120))?;
+        String::from_utf8_lossy(&o.stdout).split_whitespace().next()?.parse().ok()
+    };
+    du(&["-sm", "--apparent-size"]).or_else(|| du(&["-sm"]))
 }
 
 /// src's contents into a new folder dst (reflinks where the file system has them), run state left out
