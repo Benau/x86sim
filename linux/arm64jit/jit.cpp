@@ -7,6 +7,7 @@
 #include <new>
 #include <sys/personality.h>
 #include "a64.h"
+#include "hostlibc.h"
 #include <atomic>
 #include <algorithm>
 #include <mutex>
@@ -42,8 +43,8 @@ static Dynarmic::ExclusiveMonitor *monitor() {
 }
 static std::atomic<size_t> g_next_cpu{0};
 static std::atomic<int> g_live_threads{0};  // GuestThreads alive (profiling)
-// Perf 1: initial-exec (GuestThread::self() runs on every native call; 8 bytes of glibc's static TLS surplus)
-static thread_local GuestThread *t_self __attribute__((tls_model("initial-exec")));
+// Perf 1: initial-exec where the C library allows it (GuestThread::self() runs on every native call)
+static thread_local GuestThread *t_self X86SIM_TLS_IE;
 static thread_local struct Owner { GuestThread *t = nullptr; ~Owner() { delete t; } } t_owner;
 
 // Darling's threads end without running the ELF's thread_local destructors: a native (Darling) TSD key with a
@@ -685,7 +686,7 @@ std::optional<uint32_t> blwatch_read_code(u64 a) {
 // there (ExceptionRaised: SIGSEGV for the guest) instead of the translator faulting in libarm64jit (fatal).
 }  // namespace
 // Mapped but not readable (an execute-only page: a protection key, see host.cpp on_fault) is read directly, as before.
-static thread_local u64 t_code_page __attribute__((tls_model("initial-exec"))) = ~0ull;
+static thread_local u64 t_code_page X86SIM_TLS_IE = ~0ull;
 static bool code_unmapped(u64 a) {
     unsigned char v;
     return mincore(reinterpret_cast<void *>(a & GuestThread::kTbi & ~0xfffull), 1, &v) != 0 && errno == ENOMEM;

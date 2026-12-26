@@ -11,6 +11,7 @@
 // a jump to unmapped memory: jit.cpp ExceptionRaised) go to the guest's handler with the faulting instruction's state;
 // without a guest handler, libarm64jit's own crash report runs as before.
 #include "a64.h"
+#include "hostlibc.h"
 #include <atomic>
 #include <csignal>
 #include <cerrno>
@@ -77,7 +78,7 @@ void arm_kick(GuestThread &t) {
         sigevent sev{};
         sev.sigev_notify = SIGEV_THREAD_ID;
         sev.sigev_signo = kKickSig;
-        sev._sigev_un._tid = (int)syscall(SYS_gettid);
+        sev.sigev_notify_thread_id = (int)syscall(SYS_gettid);
         if (syscall(SYS_timer_create, CLOCK_MONOTONIC, &sev, &t.kick_timer) != 0) return;
         t.kick_pid = pid;
     }
@@ -636,7 +637,7 @@ u64 guest_fault_pc(GuestThread &t, u64 block_pc, u64 addr, bool write) {
 // At every park the guest registers are in the Jit (block boundary or svc), so thread_get_state (ARM flavors) for a
 // guest thread is answered from them (Darling's server only has the x86 state).
 namespace {
-constexpr int kSuspSig = 34;  // LINUX_SIGRTMIN as Darling computes it (glibc SIGRTMIN)
+const int kSuspSig = SIGRTMIN;  // LINUX_SIGRTMIN as Darling computes it (rtsig.c): 34 with glibc, 35 with musl
 void (*g_darling_susp)(int, siginfo_t *, void *) = nullptr;
 std::mutex g_susp_install;
 std::atomic<u64> g_n_now{0}, g_n_defer{0}, g_n_safe{0}, g_n_state{0};
@@ -751,7 +752,7 @@ void susp_thread_init(GuestThread &t) {
     sigevent sev{};
     sev.sigev_notify = SIGEV_THREAD_ID;
     sev.sigev_signo = kSuspSig;
-    sev._sigev_un._tid = t.tid;
+    sev.sigev_notify_thread_id = t.tid;
     timer_t tm;
     if (timer_create(CLOCK_MONOTONIC, &sev, &tm) == 0) t.susp_timer = (void *)tm;
     for (int k = 0; k < kReg; k++) {

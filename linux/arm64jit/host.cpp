@@ -16,6 +16,7 @@
 // libraries, then runs _dyld_sim_prepare() and main under the JIT on this (the main) thread. dyld_sim maps the
 // runtime's prebuilt shared cache itself (fixed at 0x1C0000000) through the SyscallHelpers table we hand it.
 #include "a64.h"
+#include "hostlibc.h"
 #include "fastdispatch_trim.h"
 namespace Dynarmic::Backend { bool IsJitCodeAddress(unsigned long host_pc); }
 #include "macho.h"
@@ -35,7 +36,6 @@ namespace Dynarmic::Backend { bool IsJitCodeAddress(unsigned long host_pc); }
 #include <sys/syscall.h>
 #include <sys/uio.h>
 #include <ucontext.h>
-#include <execinfo.h>
 #include <dlfcn.h>
 
 namespace a64 {
