@@ -221,6 +221,7 @@ pub fn nofile_limits() -> Option<(u64, u64)> {
 /// the session had freed it (driver 595.112.07). In a mapping of its own that block is gone at once: SIGSEGV.
 pub fn free_to_system() {
     // SAFETY: a plain libc call
+    #[cfg(target_env = "gnu")]
     unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, 256 << 10) };
 }
 
