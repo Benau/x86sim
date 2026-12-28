@@ -1353,6 +1353,43 @@ __attribute__((constructor)) static void shim_mtllim_setup(void)
 		}
 }
 
+// MTLSimDriver's MTLSimDevice reports GPU Family Apple2 (featureProfile 1 -> Common1), as Apple's
+// simulator does, but the host backs what Apple3 adds (depth compare samplers among it). Apps
+// written for iPhones rely on those families (SuperTuxKart creates compare samplers and MoltenVK
+// only sets MTLSamplerDescriptor.compareFunction when depthSampleCompare is on): with
+// X86SIM_METAL_APPLE3=1 the device answers Apple3, leaving every other family to MTLSimDriver.
+#define SHIM_FAM_APPLE3 1003
+static BOOL (*shim_fam_orig)(id, SEL, long);
+static BOOL shim_fam_supports(id self, SEL sel, long family)
+{
+	if (family == SHIM_FAM_APPLE3)
+		return YES;
+	return shim_fam_orig(self, sel, family);
+}
+static bool shim_fam_done;
+static void shim_fam_added(const struct mach_header* mh, intptr_t slide)
+{
+	(void) mh; (void) slide;
+	Class d = __atomic_load_n(&shim_fam_done, __ATOMIC_ACQUIRE) ? Nil : objc_getClass("MTLSimDevice");
+	if (!d || __atomic_exchange_n(&shim_fam_done, true, __ATOMIC_ACQ_REL))
+		return;
+	SEL sel = sel_registerName("supportsFamily:");
+	Method m = class_getInstanceMethod(d, sel);
+	if (!m) {
+		shim_logf("simshim: X86SIM_METAL_APPLE3: MTLSimDevice has no supportsFamily:\n");
+		return;
+	}
+	shim_fam_orig = (void*) method_getImplementation(m);
+	class_replaceMethod(d, sel, (IMP) shim_fam_supports, method_getTypeEncoding(m));
+	shim_logf("simshim: Metal device reports GPU Family Apple3 (X86SIM_METAL_APPLE3)\n");
+}
+__attribute__((constructor)) static void shim_fam_setup(void)
+{
+	const char* e = getenv("X86SIM_METAL_APPLE3");
+	if (e && *e && strcmp(e, "0") != 0)
+		_dyld_register_func_for_add_image(shim_fam_added);
+}
+
 #if TARGET_OS_IOS
 // MTLSimDriver writes a command buffer into blocks of 64 KB and sends each whole to metalhostd, however little it holds.
 // libxpc puts data over 16 KB in a memory entry of its own: a port and several darlingserver calls on both sides, and in

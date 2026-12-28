@@ -395,6 +395,19 @@ The device name, families and limits the app sees are the client's own (MTLSimDr
 `featureProfile` 1 -> Common1, maxBufferLength 256 MB, "Apple iOS simulator GPU"), as on a Mac; the server's
 `registryID` (the Vulkan device's) and `hostFeatureProfile` come from us.
 
+### GPU families (`X86SIM_METAL_APPLE3`)
+
+`MTLSimDevice` answers Common1 and Apple2, as Apple's simulator does, but not Apple3. Apps written
+for iPhones rely on Apple3 families: MoltenVK sets `depthSampleCompare` only with Apple3
+(`MVKDevice.mm`), so without it a mutable comparison sampler keeps `compareFunction` at its
+default `Never` and every `sample_compare` fails (SuperTuxKart's sun/point shadow maps and fast SSR
+depth compare). `X86SIM_METAL_APPLE3=1` (in an app's launch or the boot environment) makes
+`MTLSimDevice` answer YES for `MTLGPUFamilyApple3`; all other families stay MTLSimDriver's, and
+libsimshim logs `simshim: Metal device reports GPU Family Apple3 (X86SIM_METAL_APPLE3)`. Tested
+with SuperTuxKart's Vulkan race on the Duo: the scene is sunlit instead of shadowed everywhere.
+This is an opt-in workaround, not the default; remove it when MTLSimDriver or the host reports
+families from the host's Vulkan features.
+
 ### Device limits (`X86SIM_METAL_LIMITS`, `X86SIM_METAL_MAX_BUFFER_MB`, ...)
 
 MTLSimDriver's limits are its own, whatever the host can do, on a Mac as here. Each has a switch of its own, unset by
