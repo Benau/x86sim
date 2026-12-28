@@ -697,7 +697,7 @@ static bool code_unmapped(u64 a) {
 static thread_local struct CodeCopy {
     u32 used = 0, next = 0;
     struct { u64 page; bool readable; uint32_t words[1024]; } at[4];
-} *t_code_copy __attribute__((tls_model("initial-exec"))) = nullptr;
+} *t_code_copy X86SIM_TLS_IE = nullptr;
 static std::optional<uint32_t> copied_code_word(CodeCopy &c, u64 a) {
     const u64 p = (a & GuestThread::kTbi) >> 12;
     u32 i = 0;
